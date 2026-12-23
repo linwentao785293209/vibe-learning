@@ -717,6 +717,7 @@ const runner = `<script>
     try { steps[i++](); } catch (e) { out.push({ where: '-', kind: '检查脚本出错', detail: String(e) }); }
     setTimeout(next, 400);
   }
+  // 44 步每步间隔 400 ms，加上启动等待共需 20.1 秒。下方的虚拟时间预算需覆盖全部步骤。
   setTimeout(next, 2500);
 })();
 </script>`;
@@ -729,7 +730,7 @@ let total = 0;
 for (const [label, size] of [['宽屏', '1500,900'], ['中等窗口', '1143,1000'], ['大屏', '2048,1100'], ['手机', '390,844']]) {
   let dom = '';
   try {
-    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${path.join(tmp, 'chrome-' + size.replace(',', '-'))}`, `--window-size=${size}`, '--virtual-time-budget=20000', '--dump-dom', pathToFileURL(file).href],
+    dom = execFileSync(chrome, ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check', `--user-data-dir=${path.join(tmp, 'chrome-' + size.replace(',', '-'))}`, `--window-size=${size}`, '--virtual-time-budget=30000', '--dump-dom', pathToFileURL(file).href],
       { windowsHide: true, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'], timeout: 120000 });
   } catch (e) {
     console.error(`${label}：Chrome 没跑完（${e.message.split('\n')[0]}）`);

@@ -12,8 +12,26 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
   const o = JSON.parse(line);
   if (o.method === 'initialize') send({ id: o.id, result: {} });
   else if (o.method === 'config/read') send({ id: o.id, result: { config: { mcp_servers: { personal: { command: 'unused' } } } } });
+  else if (o.method === 'model/list') {
+    assert.equal(o.params.includeHidden, false);
+    send({ id: o.id, result: { data: [
+      { model: 'mock-model', displayName: 'Mock', isDefault: true,
+        supportedReasoningEfforts: [{ reasoningEffort: 'high' }, { reasoningEffort: 'ultra' }],
+        serviceTiers: [{ id: 'priority' }] },
+      { model: 'standard-only', supportedReasoningEfforts: [{ reasoningEffort: 'medium' }] }
+    ] } });
+  }
   else if (o.method === 'skills/list') send({ id: o.id, result: { data: [{ skills: [{ name: 'personal-skill' }] }] } });
   else if (o.method === 'thread/start') {
+    assert.notEqual(mode, 'catalog');
+    if (mode === 'custom') {
+      assert.equal(o.params.model, 'mock-model');
+      assert.equal(o.params.serviceTier, 'default');
+    }
+    if (mode === 'inherit') {
+      assert.ok(!('model' in o.params));
+      assert.ok(!('serviceTier' in o.params));
+    }
     assert.equal(o.params.sandbox, 'read-only');
     assert.equal(o.params.approvalPolicy, 'never');
     assert.equal(o.params.config['features.shell_tool'], false);
@@ -22,6 +40,8 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     send({ id: o.id, result: { thread: { id: 'mock-thread' }, model: 'mock-model' } });
   } else if (o.method === 'turn/start') {
     send({ id: o.id, result: { turn: { id: 'mock-turn' } } });
+    if (mode === 'custom') assert.equal(o.params.effort, 'ultra');
+    if (mode === 'inherit') assert.ok(!('effort' in o.params));
     if (mode === 'cancel') return;
     if (mode === 'tools') {
       send({ id: 100, method: 'item/tool/call', params: { tool: 'write_file', arguments: { path: '../escape.md', text: 'denied' } } });

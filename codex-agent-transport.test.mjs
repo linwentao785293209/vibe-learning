@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startCodex } from './codex-agent.mjs';
 
-for (const mode of ['success', 'tools', 'failure', 'early-exit', 'cancel']) {
+for (const mode of ['success', 'tools', 'failure', 'early-exit', 'cancel', 'catalog', 'custom', 'inherit']) {
   test(`app-server ${mode}`, async () => {
     const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'vl-rpc-'));
     const cwd = path.join(temp, 'project'); fs.mkdirSync(cwd);
@@ -15,10 +15,21 @@ for (const mode of ['success', 'tools', 'failure', 'early-exit', 'cancel']) {
     process.env.VL_TEST_MODE = mode;
     const deltas = [];
     try {
-      const run = startCodex({ prompt: 'test', cwd, tools: mode === 'tools' ? 'learn' : 'none', onDelta: d => deltas.push(d) });
+      const options = {
+        catalog: { catalogOnly: true },
+        custom: { model: 'mock-model', effort: 'ultra', serviceTier: 'default' },
+        inherit: { effort: 'inherit' },
+      }[mode];
+      const run = startCodex({ ...options, prompt: 'test', cwd, tools: mode === 'tools' ? 'learn' : 'none', onDelta: d => deltas.push(d) });
       if (mode === 'cancel') setTimeout(() => run.kill(), 100);
       const out = await run.done;
-      if (mode === 'success') {
+      if (mode === 'catalog') {
+        assert.equal(out.model, 'mock-model');
+        assert.deepEqual(out.models[0].efforts, ['high', 'ultra']);
+        assert.equal(out.models[0].fast, true);
+        assert.equal(out.models[1].fast, false);
+        assert.equal(deltas.length, 0);
+      } else if (['success', 'custom', 'inherit'].includes(mode)) {
         assert.deepEqual(JSON.parse(out.text), { ok: true });
         assert.equal(deltas.length, 2);
         assert.equal(out.model, 'mock-model');

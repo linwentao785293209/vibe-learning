@@ -208,6 +208,10 @@ const runner = `<script>
     if (pageOf(tall) !== 1 || tall.querySelector('svg').viewBox.baseVal.height > 550) out.push({ where: '分步图高度', kind: when + '，长画布的页码或收紧高度没有保留', detail: '' });
   };
   const steps = [
+    () => {
+      const next = document.getElementById('btn-continue');
+      if (!next || next.type !== 'button' || !next.hidden) out.push({ where: '继续讲', kind: '缺少续课按钮，或离线检查页错误地开放了续课', detail: '' });
+    },
     () => checkStream(),
     () => {
       const st = sample().querySelector('figure[aria-label="三行分步出现的图"] .st');

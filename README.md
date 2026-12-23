@@ -1,10 +1,22 @@
-# Vibe Learning（Codex 版）
+# Vibe Learning · Windows + Codex
 
-> 本 Fork 基于 [Tasihi89/vibe-learning 的 `codex` 分支](https://github.com/Tasihi89/vibe-learning/tree/codex)，增加 **Windows 安装、桌面启动和受限文件工具**，保留上游学习页面和 Mac 安装方式。原作者为 Tasihi89，项目沿用 MIT 许可证。
+用一个问题开始，跟着分步图学习。想深入时可以选中文字追问，也可以点 **继续讲**，沿主线进入下一课。
 
-想学什么，写一句话。AI 回答你的时候，会一边讲一边把背后的道理画成一张图：有哪几样东西、它们怎么连、背后是哪条规律。看懂了图，你就能自己往下推。
+这个 Fork 沿用 [Tasihi89 的 Codex 版](https://github.com/Tasihi89/vibe-learning/tree/codex) 和 [A-DG-L 的 Windows 适配](https://github.com/Tasihi89/vibe-learning/pull/15)，保留原提交历史与 [MIT 许可证](LICENSE)。
 
-它在你自己的 Windows 或 Mac 上运行，用你自己的 Codex。
+## 这个版本增加了什么
+
+| 功能 | 用法 |
+| --- | --- |
+| 继续讲 | 普通学习页有第一条完整回答后，清空主线输入框，点「继续讲 第 2 课」。也可以直接发送「继续」「继续讲」或「下一课」。 |
+| 主线目录 | 第二课起，宽屏左栏可以回看已讲课程。回答含可识别的课程路线时，还会列出后续课名。刷新后按已保存的问答恢复进度。 |
+| 模型设置（Windows） | 在首页或学习页选择当前 Codex 可用的模型、思考力度和生成速度，也能一键跟随 Codex。保存后从下一次提问起生效。 |
+
+「下一步」只翻当前图解。划词追问、复述、普通补充问题不会增加课号。只有主动续课时才请求下一课，阅读和翻图时不会预生成。导入的视频笔记保留原有章节导航。
+
+模型设置仅影响本机的 Vibe Learning 学习项目。初始设置为跟随 Codex 的模型和速度，思考力度为 High。可选项因模型、账号和客户端版本而异。快速模式可能消耗更多额度。详见 [Windows 使用说明](docs/windows.md)。
+
+[下载 Windows 源码 ZIP](https://github.com/linwentao785293209/vibe-learning/archive/refs/heads/main.zip) · [安装步骤](#windows) · [更新与卸载](#更新和卸载)
 
 ![首页：写一句想学的](docs/images/home.png)
 
@@ -50,7 +62,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-windows.ps1
 bash ~/Desktop/vibe-learning-codex/install.sh
 ```
 
-### 给 Codex 看：帮用户安装时照这个做
+### 仅限 Mac 的 Codex 安装说明
 
 1. 用当前会话已有的权限运行这个文件夹里的 `install.sh`。脚本会检查 Codex 命令行，把程序装进 `~/.codex/skills/vibe-learning/`，在「应用程序」里做图标、桌面放快捷方式，再打开首页。如果找不到 Node 18 或更高版本，它会下载一份到 `~/.vibe-learning/_node/`。只有遇到宿主的访问限制且宿主支持授权时，才为受限的那一步申请权限。
 2. 中途出错，照报错的话处理。多半是网络：上 nodejs.org 要开代理的，请用户打开代理再运行一次。
@@ -65,15 +77,15 @@ bash ~/Desktop/vibe-learning-codex/install.sh
 
 ## 要知道的
 
-- **花的是你 Codex 的额度**。用的是你 Codex 设置里的默认模型，每个回答都用高思考力度认真想，一个回答一般要一两分钟，比平时聊天花得多。想换模型或思考力度，在 Codex 里说「Vibe Learning 换个模型」。
+- **用量** · 开题、提问和续课使用自己的 Codex 登录和额度。Windows 可在「模型设置」中调整。
 - **学习记录**存在 `~/.vibe-learning/`，只在你的电脑上。
-- **AI 能访问哪些文件？** 默认提示词要求它只读当前项目和材料中列出的路径，沙箱没有强制限定这个读取范围。回答问题时，它可以把资料存进项目的 `files/`，也可以写入系统临时目录。开题时只能读取文件。它可以用网页搜索查资料，本地命令没有网络访问权限。想调整默认读取范围，在 Codex 里说「让 Vibe Learning 能读我电脑上的文件」。
-- 页面和回答都是中文。Windows 的文件权限和安装方式见 [Windows 说明](docs/windows.md)；下面关于本地命令和沙箱的描述适用于 Mac 后端。
+- **文件范围** · Windows 默认只读当前项目和已批准的本地资料，笔记限写到项目的 `files/`，不开启命令工具。生成的资料列表不会自动授权新的 Windows 本地路径。Mac 后端的读取范围主要由提示词约束，详见 [设计说明](docs/design.md)。
+- 页面和回答默认使用中文。
 - 装过原来接 Claude Code 的那一版的话：这一版装好后会接管同一个「Vibe Learning」图标和同一份学习记录，两版不能同时用。
 
 ## 更新和卸载
 
-- **更新**：拿到新版的文件夹后，在 Codex 里说「更新 Vibe Learning」，或者运行新版文件夹里的 `install.sh`。学习记录不动。
+- **更新** · 在原来的源码目录运行 `git pull --ff-only` 或重新下载 ZIP，在 Windows 重新运行 `install-windows.ps1`，在 Mac 重新运行 `install.sh`。学习数据独立保存。
 - **卸载**：在 Codex 里说「卸载 Vibe Learning」。
 
 ## 它是怎么运转的

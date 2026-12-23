@@ -14,6 +14,9 @@ test('project reads, approved sources and files-only writes enforce real directo
     fs.writeFileSync(path.join(project, 'topic.json'), '{"title":"测试"}');
     fs.writeFileSync(path.join(source, 'lesson.txt'), 'approved lesson');
     fs.writeFileSync(path.join(temp, 'outside.txt'), 'private');
+    const oneFile = fileAccess(project, [path.join(source, 'lesson.txt')]);
+    assert.equal(oneFile.read_file({ path: path.join(source, 'lesson.txt') }), 'approved lesson');
+    assert.throws(() => oneFile.list_files({ path: source }), /outside/);
     const tools = fileAccess(project, [source]);
     assert.match(tools.read_file({ path: 'topic.json' }), /测试/);
     assert.equal(tools.read_file({ path: path.join(source, 'lesson.txt') }), 'approved lesson');

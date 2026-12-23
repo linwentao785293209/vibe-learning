@@ -1,0 +1,89 @@
+<style>
+#vl-settings,.vls button,.vls select{font:inherit;font-size:14px;color:var(--ink);background:var(--sheet);border:1px solid var(--rule);border-radius:9px;padding:7px 12px;cursor:pointer}
+.home #vl-settings{float:right;margin:4px 0 8px 10px}
+#vl-settings:hover,.vls button:hover{border-color:var(--accent);color:var(--accent)}
+.vls{margin:auto;width:min(410px,92vw);max-height:90dvh;overflow:auto;padding:24px;border:1px solid var(--rule);border-radius:20px;background:var(--sheet);color:var(--ink);box-shadow:0 18px 75px #0003;text-align:left}
+.vls::backdrop{background:#101b254d;backdrop-filter:blur(3px)}
+.vls h2{font-size:20px;margin:0 0 6px}
+.vls p{font-size:13px;color:var(--ink-2);line-height:1.6;margin:4px 0 12px}
+.vls label{display:block;font-size:14px;font-weight:600;margin:14px 0}
+.vls select{width:100%;margin-top:6px;display:block;padding:10px;font-weight:400;background:var(--paper)}
+.vls footer{display:flex;gap:8px;justify-content:flex-end;margin-top:20px;flex-wrap:wrap}
+.vls #vl-save{background:var(--accent);color:var(--sheet);border-color:transparent}
+.vls #vl-reset{margin-right:auto;border-color:transparent;color:var(--accent)}
+.vls button:disabled{opacity:.5;cursor:wait}
+</style>
+<dialog class="vls" id="vl-dialog" aria-labelledby="vl-heading">
+<h2 id="vl-heading">模型设置</h2>
+<p>应用于本机所有学习项目，下一次提问生效。</p>
+<div id="vl-options" hidden>
+<label>模型<select id="vl-model"></select></label>
+<label>思考力度<select id="vl-effort"></select></label>
+<label>⚡ 生成速度<select id="vl-speed"></select></label>
+</div>
+<p id="vl-message" role="status"></p>
+<footer><button id="vl-reset" hidden>全部跟随 Codex</button><button id="vl-cancel">取消</button><button id="vl-save" disabled>保存设置</button></footer>
+</dialog>
+<script>
+(()=>{
+ const el=id=>document.getElementById('vl-'+id);
+ const open=el('settings'), dialog=el('dialog'),model=el('model'),effort=el('effort'),speed=el('speed'),msg=el('message'),save=el('save'),reset=el('reset');
+ const names={minimal:'Minimal',low:'Low',medium:'Medium',high:'High',xhigh:'XHigh',max:'Max',ultra:'Ultra',persistent:'Persistent'};
+ let info,seq=0;
+ const current=()=>info.models.find(m=>m.id===(model.value||info.model));
+ const fast=()=>['priority','fast'].includes(info.tier);
+ function hint(){
+   const m=current(), e=effort.value==='inherit'?info.effort:effort.value;
+   const accelerated=speed.value==='priority'||(!speed.value&&fast());
+   const warnings=[];
+   if(!m) warnings.push('当前默认模型未列出，可以全部跟随 Codex 或另选模型。');
+   if(accelerated) warnings.push('快速模式可能消耗更多额度。');
+   if(e==='ultra') warnings.push('学习页仍禁用多代理。');
+   if(e==='persistent') warnings.push('长任务仍受学习页超时限制。');
+   if(m&&e&&!m.efforts.includes(e)) warnings.push('此模型可能不支持当前力度，请另选。');
+   msg.textContent=warnings.join(' ')||'只修改 Vibe Learning，保留 Codex 全局设置。';
+ }
+ function choices(e='inherit',t=''){
+   const m=current();
+   effort.replaceChildren(new Option('跟随 Codex · '+(names[info.effort]||'默认'),'inherit'));
+   for(const k of m?.efforts||[]) if(names[k]) effort.add(new Option(names[k],k));
+   effort.value=[...effort.options].some(o=>o.value===e)?e:'inherit';
+   speed.replaceChildren(new Option('跟随 Codex · '+(fast()?'快速':'标准'),''),new Option('标准 · Standard','default'));
+   if(m?.fast) speed.add(new Option('⚡ 快速 · Fast','priority'));
+   speed.value=t==='priority'&&!m?.fast?'default':t;
+   save.disabled=!m && (model.value!=='' || effort.value!=='inherit' || speed.value!=='');hint();
+ }
+ open.hidden=false;
+ open.onclick=async()=>{
+   const n=++seq;dialog.showModal();save.disabled=true;reset.hidden=el('options').hidden=true;
+   msg.textContent='正在读取本机 Codex 的可用模型…';
+   try{
+    const r=await fetch('/api/model-settings',{cache:'no-store'});
+    if(!r.ok)throw Error();
+    const result=await r.json();if(n!==seq)return;
+    info=result;
+    model.replaceChildren(new Option('跟随 Codex · '+(info.model||'默认模型'),''));
+    for(const m of info.models)model.add(new Option(m.name,m.id));
+    model.value=info.selected.model;
+    if(model.selectedIndex<0)model.value='';
+    choices(info.selected.effort,info.selected.speed);
+    reset.hidden=el('options').hidden=false;
+   }catch{msg.textContent='读取失败，请检查 Codex 登录和 settings.json 后重试。'}
+ };
+ model.onchange=()=>choices(effort.value,speed.value);
+ effort.onchange=speed.onchange=()=>choices(effort.value,speed.value);
+ reset.onclick=()=>{model.value='';choices()};
+ el('cancel').onclick=()=>dialog.close();
+ save.onclick=async()=>{
+  save.disabled=true;reset.disabled=model.disabled=effort.disabled=speed.disabled=el('cancel').disabled=true;
+  dialog.oncancel=e=>e.preventDefault();
+  msg.textContent='正在验证并保存…';
+  try{
+   const r=await fetch('/api/model-settings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model.value,effort:effort.value,speed:speed.value})});
+   if(!r.ok)throw Error();
+   dialog.close();open.textContent='已保存 ✓';setTimeout(()=>open.textContent='模型设置',2200);
+  }catch{msg.textContent='保存失败，请确认档位受支持并重新打开设置。'}
+  finally{dialog.oncancel=null;save.disabled=reset.disabled=model.disabled=effort.disabled=speed.disabled=el('cancel').disabled=false}
+ };
+})();
+</script>

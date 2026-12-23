@@ -15,7 +15,7 @@ Windows 适配通过 Codex 的实验性 app-server 接口工作。已验证 Code
 从仓库下载 ZIP 并解压，或运行：
 
 ```powershell
-git clone https://github.com/A-DG-L/vibe-learning.git
+git clone https://github.com/linwentao785293209/vibe-learning.git
 cd vibe-learning
 powershell -NoProfile -ExecutionPolicy Bypass -File .\install-windows.ps1
 ```
@@ -47,7 +47,16 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\install-windows.ps1 -Desti
 
 ## 使用和设置
 
-学习记录默认保存在 `%USERPROFILE%\.vibe-learning`。输入主题即可学习，选中文字点“问 Codex”可以追问，回答右上角可以复述，复述图可以收藏。提问和后台开题会使用自己的 Codex 额度。模型默认沿用 Codex 设置，思考力度默认 `high`；可在数据目录的 `settings.json` 中调整 `model` 和 `effort`。
+学习记录默认保存在 `%USERPROFILE%\.vibe-learning`。首次提问、后台开题和后续回答使用自己的 Codex 额度。第一课后回到主线，输入框留空可点「继续讲」。选中不懂的文字可单独追问，回答右上角可复述并收藏修正图。
+
+在首页或学习页点「模型设置」。打开时从本机 Codex 查询模型目录，保存时重新校验选项。更改应用于本机所有学习项目，下一次提问生效。已发出的请求不受影响。
+
+- **模型** 默认跟随 Codex。可以固定选择账号可用的模型。
+- **思考力度** 初始为 High。不同模型会显示不同选项，选「跟随 Codex」后由 Codex 决定。Ultra 不会开启学习页禁用的多代理工具。
+- **生成速度** 默认跟随 Codex。标准速度可独立关闭加速。仅在模型声明支持 Fast 时提供快速选项，可能使用更多额度。
+- **全部跟随 Codex** 将三个选项同时切回跟随，点击保存生效。取消会放弃本次更改。
+
+偏好保存在数据目录的 `settings.json`，不会写入 Codex 全局配置。切换账号后若原模型不可用，请重新选择。
 
 Windows 上，页面 AI 的命令、图片读取、插件、MCP 和技能工具关闭。项目资料通过宿主的 `read_file` 和 `list_files` 工具读取，笔记通过 `write_file` 写入项目 `files/`。宿主检查目录穿越、符号链接与 Windows junction，不允许写项目元数据或批准资料目录。默认可读项目和 `topic.json` 的 `sources` 本地路径；`readAnywhere: true` 放宽读取范围，写入范围仍限于 `files/`。读取整台电脑前，应了解网页中的不可信指令可能诱导读取私人文件。此实现的文件工具读取 UTF-8 文本，单个文件上限 512 KB；不直接解析 PDF 或 Office 文档。
 

@@ -3,7 +3,7 @@ param(
     [string]$Source = '',
     [string]$Destination = '',
     [string]$NodeExe = '',
-    [string]$Repo = 'A-DG-L/vibe-learning',
+    [string]$Repo = 'linwentao785293209/vibe-learning',
     [string]$Ref = 'main',
     [switch]$NoOpen,
     [switch]$NoShortcuts
@@ -47,7 +47,7 @@ try {
         $Source = $roots[0].FullName
     }
     $sourceRoot = (Resolve-Path -LiteralPath $Source).Path
-    foreach ($file in @('serve.mjs','setup-windows.mjs','platform.mjs','codex-agent.mjs','SKILL.md','LICENSE')) {
+    foreach ($file in @('serve.mjs','setup-windows.mjs','platform.mjs','codex-agent.mjs','model-panel.html','template.html','home.html','SKILL.md','LICENSE')) {
         if (-not (Test-Path -LiteralPath (Join-Path $sourceRoot $file))) { throw "Incomplete Windows source: $file" }
     }
     if ($sourceRoot.TrimEnd('\') -eq $appRoot.TrimEnd('\')) { throw 'Install to a folder separate from the source checkout.' }

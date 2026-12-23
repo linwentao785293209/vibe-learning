@@ -139,6 +139,7 @@ async function stop(quiet) {
 
 // ---------- 服务 ----------
 function serve() {
+  fs.mkdirSync(ROOT, { recursive: true });
   const server = http.createServer((req, res) => {
     handle(req, res).catch((e) => {
       console.error(new Date().toISOString(), e);
@@ -176,6 +177,7 @@ async function handle(req, res) {
     return html(res, homePage(id));
   }
   if (parts[0] === 'api') {
+    if (url.pathname === '/api/model-settings' && process.platform === 'win32') return modelSettings(req,res);
     if (req.method === 'GET' && parts[1] === 'home') return json(res, 200, homeData());
     if (req.method === 'POST' && parts[1] === 'new') return newTopic(req, res);
     if (req.method === 'DELETE' && parts[1] === 'project') return deleteTopic(res, url.searchParams.get('slug'));
@@ -333,8 +335,9 @@ async function prepareTopic(dir, q) {
     topic.brief = s(out.brief, 12000) || topic.brief;
     if (Array.isArray(out.starters)) topic.starters = out.starters.map((x) => s(x, 200)).filter(Boolean).slice(0, 4);
     if (Array.isArray(out.sources)) {
+      // On Windows a local source grants file access. Never grant it from model output.
       topic.sources = out.sources
-        .map((x) => ({ ...(s(x?.url, 500) ? { url: s(x.url, 500) } : {}), ...(s(x?.path, 500) ? { path: s(x.path, 500) } : {}), note: s(x?.note, 300) }))
+        .map((x) => ({ ...(s(x?.url, 500) ? { url: s(x.url, 500) } : {}), ...(process.platform !== 'win32' && s(x?.path, 500) ? { path: s(x.path, 500) } : {}), note: s(x?.note, 300) }))
         .filter((x) => x.url || x.path).slice(0, 8);
     }
   } else console.error(new Date().toISOString(), '开题没拿到 JSON', path.basename(dir), r.error || '', String(r.message || r.text || '').slice(0, 300));
@@ -517,7 +520,34 @@ const SYSTEM = [
 ].join('\n');
 // 思考力度：默认 high。数据目录的 settings.json 里可以用 model、effort 换（比如 {"model":"<模型名>","effort":"medium"}）
 const DEFAULT_EFFORT = 'high';
-const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh'];
+const EFFORTS = ['minimal', 'low', 'medium', 'high', 'xhigh', 'max', 'ultra', 'persistent', 'inherit'];
+let readingModels;
+async function modelSettings(req,res) {
+  if (!['GET','POST'].includes(req.method)) return json(res,405,{error:'method'});
+  if (req.headers['sec-fetch-site'] === 'cross-site') return json(res,403,{error:'origin'});
+  const update = req.method === 'POST';
+  const v = update ? await readBody(req,res) : null;
+  if (v === undefined) return;
+  readingModels ??= startCodex({cwd:ROOT,tools:'none',catalogOnly:true}).done.finally(()=>{readingModels=null});
+  const info = await readingModels;
+  if (!info.models?.length) return json(res,503,{error:'catalog'});
+  const file = path.join(ROOT,'settings.json');
+  const s = fs.existsSync(file) ? readJson(file) : {};
+  if (!s || typeof s !== 'object' || Array.isArray(s)) return json(res,409,{error:'settings'});
+  if (update) {
+    const m = info.models.find(x=>x.id===(v?.model || info.model));
+    const inheritAll = v?.model === '' && v.effort === 'inherit' && v.speed === '';
+    if (!inheritAll && (!m || typeof v?.model !== 'string' || !EFFORTS.includes(v.effort) ||
+        (v.effort !== 'inherit' && !m.efforts.includes(v.effort)) ||
+        !['','priority','default'].includes(v.speed) || (v.speed==='priority' && !m.fast)))
+      return json(res,400,{error:'selection'});
+    if(v.model) s.model=v.model; else delete s.model;
+    s.effort=v.effort;
+    if(v.speed) s.serviceTier=v.speed; else delete s.serviceTier;
+    writeJson(file,s);
+  }
+  return json(res,200,{...info,selected:{model:s.model || '',effort:s.effort || 'high',speed:s.serviceTier || ''}});
+}
 // 页面上的导师用不着的功能，一律关掉：它们会多出工具（连别的应用、开浏览器、控制电脑、开子任务……），
 // 被网页里藏着的话骗了也能少做坏事。不认识的名字 Codex 会跳过，所以旧版本、新版本都能这么写。
 // unbounded_connection_retries：连不上网时别一直等，重试几次就报错，页面好说「连不上」
@@ -548,10 +578,10 @@ function startAgent({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
       if (typeof s?.path !== 'string') return [];
       const file = s.path.replace(/^~(?=[\\/]|$)/, os.homedir());
       if (!path.isAbsolute(file)) return [];
-      try { return [fs.statSync(file).isDirectory() ? file : path.dirname(file)]; } catch { return []; }
+      try { return [fs.realpathSync(file)]; } catch { return []; }
     }).slice(0, 8);
     return startCodex({ prompt, cwd, tools, onDelta, onStatus, sourceDirs: sources,
-      wide: set.readAnywhere === true, model: set.model, effort: EFFORTS.includes(set.effort) ? set.effort : DEFAULT_EFFORT });
+      wide: set.readAnywhere === true, model: set.model, serviceTier: ['default','priority'].includes(set.serviceTier) ? set.serviceTier : undefined, effort: EFFORTS.includes(set.effort) ? set.effort : DEFAULT_EFFORT });
   }
   const mode = tools === 'learn' || tools === 'research' ? tools : 'none';
   const env = { ...process.env };
@@ -698,7 +728,7 @@ function startAgent({ prompt, cwd, tools, onDelta = () => {}, onStatus = () => {
     await call('turn/start', {
       threadId: th.thread.id,
       input: [{ type: 'text', text: prompt, text_elements: [] }],
-      effort,
+      ...(effort === 'inherit' ? {} : { effort }),
       // 写进 turn 里，学习者自己 config.toml 里的沙箱设置（比如给命令开网）在这里不算数
       sandboxPolicy: mode === 'learn'
         ? { type: 'workspaceWrite', writableRoots: [], networkAccess: false, excludeTmpdirEnvVar: false, excludeSlashTmp: false }
@@ -797,6 +827,10 @@ function json(res, code, v) {
 }
 
 function html(res, body) {
+  if (process.platform === 'win32' && body.includes('id="vl-settings"')) {
+    const panel = fs.readFileSync(path.join(HERE,'model-panel.html'),'utf8');
+    body = body.includes('</html>') ? body.replace('</html>', () => panel + '\n</html>') : body + panel;
+  }
   res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
   res.end(body);
 }
